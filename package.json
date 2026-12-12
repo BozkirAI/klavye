@@ -1,0 +1,35 @@
+{
+  "name": "bozkiredu-klavye",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BozkırEdu Klavye — Türkçe F ve Q klavye on parmak, Zabıt Kâtipliği ve kod yazma hız stüdyosu",
+  "author": "Deniz Çınar Güven (BozkırAI / BozkırEdu)",
+  "license": "MIT",
+  "homepage": "https://klavye.bozkiredu.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BozkirAI/klavye"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check:budget": "node scripts/check-budget.mjs",
+    "verify:e2e": "node scripts/verify-and-record.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

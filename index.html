@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="./brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./brand/icon-192.png" />
+    <link rel="apple-touch-icon" href="./brand/icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <script>
+      try {
+        var preset = localStorage.getItem("bozkiredu-theme-preset");
+        var legacy = localStorage.getItem("color-scheme");
+        var osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var chosen =
+          preset ||
+          (legacy === "dark"
+            ? "bw-dark"
+            : legacy === "light"
+              ? "bw-light"
+              : osDark
+                ? "bw-dark"
+                : "bw-light");
+        var darkPresets = {
+          "bw-dark": "#000000",
+          midnight: "#0b0f17",
+          terminal: "#070c09",
+          nordic: "#111821",
+          forest: "#111a14",
+          amber: "#14100c",
+        };
+        var lightPresets = {
+          "bw-light": "#ffffff",
+          paper: "#f7f4ec",
+          latte: "#f5eee6",
+          slate: "#f2f5f8",
+        };
+        var validPreset =
+          darkPresets[chosen] || lightPresets[chosen]
+            ? chosen
+            : osDark
+              ? "bw-dark"
+              : "bw-light";
+        var isDark = Boolean(darkPresets[validPreset]);
+        var mode = isDark ? "dark" : "light";
+        var tcColor = darkPresets[validPreset] || lightPresets[validPreset] || "#ffffff";
+        document.documentElement.dataset.theme = mode;
+        document.documentElement.dataset.preset = validPreset;
+        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (schemeMeta) schemeMeta.setAttribute("content", mode);
+        var tc = document.createElement("meta");
+        tc.name = "theme-color";
+        tc.id = "theme-color-override";
+        tc.content = tcColor;
+        document.head.appendChild(tc);
+        var rawPrefs = localStorage.getItem("bozkiredu-klavye-prefs-v1");
+        if (rawPrefs) {
+          var prefs = JSON.parse(rawPrefs);
+          if (prefs && prefs.animationsEnabled === false) {
+            document.documentElement.dataset.animations = "off";
+          }
+          if (prefs && prefs.visualEffectsEnabled === false) {
+            document.documentElement.dataset.effects = "off";
+          }
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      #boot-curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        background-color: #ffffff;
+        color: #000000;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        transition: opacity 180ms ease, visibility 180ms ease;
+      }
+      html[data-theme="dark"] #boot-curtain {
+        background-color: #000000;
+        color: #ffffff;
+      }
+      html[data-preset="paper"] #boot-curtain { background-color: #f7f4ec; color: #171411; }
+      html[data-preset="latte"] #boot-curtain { background-color: #f5eee6; color: #291e16; }
+      html[data-preset="slate"] #boot-curtain { background-color: #f2f5f8; color: #131c26; }
+      html[data-preset="midnight"] #boot-curtain { background-color: #0b0f17; color: #f1f5fb; }
+      html[data-preset="terminal"] #boot-curtain { background-color: #070c09; color: #e6faee; }
+      html[data-preset="nordic"] #boot-curtain { background-color: #111821; color: #eef4fa; }
+      html[data-preset="forest"] #boot-curtain { background-color: #111a14; color: #edf5ee; }
+      html[data-preset="amber"] #boot-curtain { background-color: #14100c; color: #faf0e1; }
+      #boot-curtain[data-ready="true"] {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .boot-brand {
+        font-size: 1.5rem;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+      .boot-brand-light { font-weight: 300; }
+      .boot-brand-em { font-weight: 800; font-style: italic; }
+      .boot-sub {
+        font-size: 0.75rem;
+        opacity: 0.62;
+        letter-spacing: 0.04em;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-curtain { transition: none; }
+      }
+    </style>
+    <title>BozkırEdu Klavye — Türkçe F ve Q On Parmak, Zabıt Kâtipliği ve Kod Hız Stüdyosu</title>
+    <meta
+      name="description"
+      content="Ücretsiz, reklamsız ve çevrimdışı Türkçe F ve Q klavye on parmak eğitimi, 1 ve 3 dakikalık Zabıt Kâtipliği sınavı, Python-JS-SQL kod yazma hızı ve tuş hata ısı haritası."
+    />
+    <meta
+      name="keywords"
+      content="Türkçe F klavye, Q klavye on parmak, Zabıt Kâtipliği klavye sınavı, 3 dakika klavye testi, kod yazma hız testi, WPM testi, BozkırEdu Klavye, çevrimdışı klavye çalışması"
+    />
+    <meta name="author" content="Deniz Çınar Güven" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href="https://klavye.bozkiredu.org/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:site_name" content="BozkırEdu Klavye" />
+    <meta
+      property="og:title"
+      content="BozkırEdu Klavye — Türkçe F ve Q On Parmak ve Zabıt Kâtipliği Stüdyosu"
+    />
+    <meta
+      property="og:description"
+      content="Sunucusuz ve çevrimdışı Türkçe F/Q on parmak dersleri, Zabıt Kâtipliği resmi metin sınavları, Python-JS-SQL kod hızı, hata ısı haritası ve JSON yedekleme."
+    />
+    <meta property="og:url" content="https://klavye.bozkiredu.org/" />
+    <meta
+      property="og:image"
+      content="https://klavye.bozkiredu.org/brand/og-cover.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="BozkırEdu Klavye Türkçe F ve Q klavye on parmak çalışma ekranı"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="BozkırEdu Klavye — Türkçe F ve Q On Parmak ve Zabıt Kâtipliği Stüdyosu"
+    />
+    <meta
+      name="twitter:description"
+      content="Ücretsiz, reklamsız ve çevrimdışı Türkçe F/Q klavye on parmak dersleri, Zabıt Kâtipliği sınavı, kod hızı ve günlük gelişim grafiği."
+    />
+    <meta
+      name="twitter:image"
+      content="https://klavye.bozkiredu.org/brand/og-cover.png"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "BozkırEdu Klavye",
+            "alternateName": "BozkırEdu F ve Q Klavye Stüdyosu",
+            "url": "https://klavye.bozkiredu.org/",
+            "description": "Ücretsiz, reklamsız, sunucusuz ve çevrimdışı PWA Türkçe F ve Q klavye on parmak dersleri, 1 ve 3 dakikalık Zabıt Kâtipliği sınavı, Python-JS-SQL kod yazma hızı ve özel metin çalışma stüdyosu.",
+            "inLanguage": "tr",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web, Windows, macOS, Linux, Android, iOS",
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/licenses/MIT",
+            "author": {
+              "@type": "Person",
+              "name": "Deniz Çınar Güven"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "BozkırEdu",
+              "url": "https://bozkiredu.org/"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "TRY"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "BozkırEdu Klavye ücretli mi veya üyelik gerekiyor mu?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Hayır. BozkırEdu Klavye tamamen ücretsiz, reklamsız ve MIT lisanslıdır. Hesap veya sunucu gerekmez; tüm kayıtlar tarayıcıda IndexedDB ve localStorage içinde saklanır."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Zabıt Kâtipliği sınavı için hem F hem Q klavye çalışabilir miyim?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Evet. Gerçek TS 2117 Türkçe F ve Türkçe Q ekran klavyesi, parmak renk bölgeleri, sıradaki tuş vurgusu, 1 veya 3 dakikalık resmi metin sınavları ve hata ısı haritası birlikte sunulur."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "İnternet bağlantısı olmadan çalışır mı?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Evet. Service Worker önbelleği ve yerel yazı tipleri sayesinde ilk yüklemeden sonra internetsiz ortamda veya okul ağlarında eksiksiz çalışır."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="boot-curtain" role="status" aria-live="polite" aria-label="BozkırEdu Klavye yükleniyor">
+      <div class="boot-brand">
+        <span class="boot-brand-light">Bozkır</span><span class="boot-brand-em">Edu</span>
+      </div>
+      <div class="boot-sub">Klavye Stüdyosu yükleniyor...</div>
+    </div>
+    <a class="skip-link" href="#typing-stage">Yazma alanına geç</a>
+    <div id="app"></div>
+    <noscript>
+      <main style="max-width:720px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;line-height:1.6">
+        <h1>BozkırEdu Klavye — Türkçe F ve Q On Parmak, Zabıt Kâtipliği ve Kod Hız Stüdyosu</h1>
+        <p>
+          BozkırEdu Klavye, ücretsiz, reklamsız, sunucusuz ve çevrimdışı çalışan Türkçe F ve Q klavye
+          eğitim uygulamasıdır. Kademeli on parmak dersleri, 1 ve 3 dakikalık Zabıt Kâtipliği resmi metin
+          sınavları, Python-JS-SQL kod yazma hızı modu ve özel metin çalışma alanı içerir.
+        </p>
+        <p>Etkileşimli klavye stüdyosunu kullanmak için tarayıcınızda JavaScript'i etkinleştirin.</p>
+      </main>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
