@@ -5,10 +5,6 @@
     <img alt="BozkırEdu" src="./public/brand/bozkiredu-black.png" width="320" />
   </picture>
 </p>
-<p align="center">
-  <img src="./public/brand/favicon.svg" alt="BozkırEdu Klavye" width="64" />
-</p>
-
 <h1 align="center">BozkırEdu Klavye</h1>
 
 <p align="center">
