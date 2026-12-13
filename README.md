@@ -30,6 +30,10 @@
   <img src="./docs/assets/demo.gif" alt="BozkırEdu Klavye canlı uygulama kaydı (960x540)" width="840" />
 </p>
 
+<p align="center">
+  <img src="./docs/assets/preview.png" alt="BozkırEdu Klavye Türkçe 200/500 hız testi ekran görüntüsü (1440x900)" width="840" />
+</p>
+
 BozkırEdu Klavye, BozkırEdu ekosistemi (`bozkiredu.org` / `mtal.bozkiredu.org`) için hazırlanan ücretsiz, reklamsız, sunucusuz ve çevrimdışı çalışan bir Türkçe klavye eğitim uygulamasıdır. Hesap veya abonelik gerekmez; tüm oturum kayıtları ve tuş hata istatistikleri yalnızca kullanıcının tarayıcısında (`IndexedDB` ve `localStorage`) tutulur.
 
 ## Çalışma modları
