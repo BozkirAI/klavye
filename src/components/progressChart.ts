@@ -1,4 +1,4 @@
-import type { DailyPoint, LayoutId, SessionRecord } from "../types/klavye";
+import type { DailyPoint, LayoutId, SessionRecord, TimelineSample } from "../types/klavye";
 import { aggregateDailyProgress } from "../lib/storage";
 
 interface ChartPoint {
@@ -136,4 +136,80 @@ export function renderDailyProgressChart(
     ${labelsMarkup}
     ${pointsMarkup}
   </svg>`;
+}
+
+/**
+ * Pure SVG per-second WPM & error timeline displayed inside the session result banner.
+ */
+export function buildSessionTimelineSvg(samples: readonly TimelineSample[]): string {
+  if (samples.length < 2) return "";
+
+  const width = 620;
+  const height = 128;
+  const padLeft = 36;
+  const padRight = 14;
+  const padTop = 14;
+  const padBottom = 24;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const maxWpmRaw = Math.max(40, ...samples.map((s) => Math.max(s.wpm, s.rawWpm)));
+  const maxWpm = Math.ceil(maxWpmRaw / 20) * 20;
+
+  const xFor = (idx: number): number =>
+    padLeft + (idx / (samples.length - 1)) * plotW;
+  const yFor = (val: number): number =>
+    padTop + plotH - (Math.min(maxWpm, Math.max(0, val)) / maxWpm) * plotH;
+
+  let grid = "";
+  for (let i = 0; i <= 2; i += 1) {
+    const ratio = i / 2;
+    const y = (padTop + plotH - ratio * plotH).toFixed(1);
+    const tick = Math.round(ratio * maxWpm);
+    grid += `<line class="chart-grid-line" x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" />`;
+    grid += `<text class="chart-axis-text" x="${padLeft - 6}" y="${Number(y) + 3}" text-anchor="end">${tick}</text>`;
+  }
+
+  const netCoords = samples.map((s, i) => ({ x: xFor(i), y: yFor(s.wpm), s }));
+  const rawCoords = samples.map((s, i) => ({ x: xFor(i), y: yFor(s.rawWpm), s }));
+
+  const netPath = netCoords
+    .map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(" ");
+  const rawPath = rawCoords
+    .map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(" ");
+
+  const baselineY = (padTop + plotH).toFixed(1);
+  const areaPath = `${netPath} L ${netCoords[netCoords.length - 1]!.x.toFixed(1)} ${baselineY} L ${netCoords[0]!.x.toFixed(1)} ${baselineY} Z`;
+
+  const step = Math.max(1, Math.ceil(samples.length / 8));
+  let labels = "";
+  let markers = "";
+
+  netCoords.forEach((c, i) => {
+    if (i % step === 0 || i === samples.length - 1) {
+      labels += `<text class="chart-axis-text" x="${c.x.toFixed(1)}" y="${height - 6}" text-anchor="middle">${c.s.sec}sn</text>`;
+    }
+    if (c.s.errors > 0) {
+      markers += `<circle class="chart-err-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4"><title>${c.s.sec}. sn: ${c.s.wpm} WPM, ${c.s.errors} hata</title></circle>`;
+    }
+  });
+
+  return `
+    <div class="session-chart-box">
+      <div class="session-chart-head">
+        <span>Saniye Bazlı Hız Akışı (WPM)</span>
+        <span>Düz: Net WPM · Soluk: Brüt WPM · Kırmızı nokta: Hata</span>
+      </div>
+      <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Oturum boyunca saniye bazlı hız ve hata grafiği">
+        ${grid}
+        <path class="chart-wpm-area" d="${areaPath}" />
+        <path class="chart-raw-line" d="${rawPath}" />
+        <path class="chart-wpm-line" d="${netPath}" />
+        ${labels}
+        ${markers}
+      </svg>
+    </div>
+  `;
 }

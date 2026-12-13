@@ -6,13 +6,15 @@ import {
   getSnippetsForLanguage,
 } from "./data/content";
 import { FINGER_META, LAYOUTS, findKeyForChar, resolveVirtualChar } from "./data/layouts";
+import { buildWeakKeyDrill, generateTurkishWordText } from "./data/words";
 import { keyAudio } from "./lib/audio";
-import { TypingEngine, normalizePracticeText } from "./lib/engine";
+import { TypingEngine, getPacerCharIndex, normalizePracticeText } from "./lib/engine";
 import {
   buildBackupPayload,
   clearAllHistory,
   clearKeyStatsForLayout,
   formatDayKey,
+  getBestWpmForLayout,
   getTopMissedKeys,
   listKeyStats,
   listSessions,
@@ -35,7 +37,7 @@ import {
   ICON_VOLUME_OFF,
   ICON_VOLUME_ON,
 } from "./components/icons";
-import { renderDailyProgressChart } from "./components/progressChart";
+import { buildSessionTimelineSvg, renderDailyProgressChart } from "./components/progressChart";
 import { SettingsModal } from "./components/settingsModal";
 import { SvgKeyboardView } from "./components/svgKeyboard";
 import type {
@@ -43,10 +45,15 @@ import type {
   ExamDurationSec,
   KeyErrorStat,
   LayoutId,
+  PacerMode,
   SessionRecord,
   StudyMode,
   ThemePresetId,
   UserPrefs,
+  WordCountTarget,
+  WordDurationSec,
+  WordPoolId,
+  WordTestKind,
 } from "./types/klavye";
 
 interface ActiveExercise {
@@ -60,6 +67,12 @@ interface ActiveExercise {
 }
 
 const MODE_META: Record<StudyMode, { label: string; headingLight: string; headingEm: string; subtitle: string }> = {
+  words: {
+    label: "Hız Testi",
+    headingLight: "Türkçe yaygın ",
+    headingEm: "kelime hız testi",
+    subtitle: "Türkçe 200 ve 500 kelime havuzuyla süreli veya kelime bazlı hız ölç, zayıf tuşlarınla otomatik antrenman yap.",
+  },
   lessons: {
     label: "On Parmak",
     headingLight: "Kademeli ",
@@ -113,6 +126,8 @@ export class KlavyeApp {
   private charSpans: HTMLSpanElement[] = [];
   private tickTimerId: number | null = null;
   private sessionSaved = false;
+  private pacerCharIdx: number | null = null;
+  private lastTabPressedAt = 0;
 
   private keyboardView!: SvgKeyboardView;
   private settingsModal!: SettingsModal;
@@ -130,6 +145,8 @@ export class KlavyeApp {
   private captureInput!: HTMLInputElement;
   private resultBoxEl!: HTMLElement;
   private fingerCueEl!: HTMLElement;
+  private pacerCueEl!: HTMLElement;
+  private pacerSelectEl!: HTMLSelectElement;
   private subbarEl!: HTMLElement;
   private titleEl!: HTMLElement;
   private subtitleEl!: HTMLElement;
@@ -241,7 +258,7 @@ export class KlavyeApp {
           </a>
 
           <nav class="mode-nav" role="tablist" aria-label="Çalışma modları">
-            ${(["lessons", "zabit", "code", "custom"] as StudyMode[])
+            ${(["words", "lessons", "zabit", "code", "custom"] as StudyMode[])
               .map(
                 (m) =>
                   `<button type="button" class="mode-tab" role="tab" data-mode="${m}" aria-selected="${this.prefs.mode === m}">${MODE_META[m].label}</button>`
@@ -331,7 +348,18 @@ export class KlavyeApp {
             />
             <div class="typing-meta-row">
               <span id="exercise-meta" class="font-mono"></span>
-              <span id="finger-cue" class="chip"></span>
+              <div class="subbar-group">
+                <span id="pacer-cue" class="chip tabular-nums" hidden></span>
+                <label class="sr-only" for="pacer-select">Tempo imleci seçimi</label>
+                <select id="pacer-select" class="pacer-select" aria-label="Tempo imleci">
+                  <option value="off">Tempo: Kapalı</option>
+                  <option value="pb">Tempo: Kendi Rekorum</option>
+                  <option value="zabit">Tempo: Zabıt Barajı (35 WPM)</option>
+                  <option value="60">Tempo: 60 WPM</option>
+                  <option value="85">Tempo: 85 WPM</option>
+                </select>
+                <span id="finger-cue" class="chip"></span>
+              </div>
             </div>
 
             <div class="typing-text-wrap">
@@ -346,7 +374,7 @@ export class KlavyeApp {
                 <span>Yazmaya başlamak için alana tıkla ve doğrudan tuşlara bas.</span>
               </span>
               <span>
-                <kbd class="kbd-cap">Esc</kbd> sıfırlar · <kbd class="kbd-cap">Backspace</kbd> geri alır
+                <kbd class="kbd-cap">Tab</kbd> + <kbd class="kbd-cap">Enter</kbd> yeni metin · <kbd class="kbd-cap">Esc</kbd> sıfırlar · <kbd class="kbd-cap">Backspace</kbd> geri alır
               </span>
             </div>
           </div>
@@ -413,7 +441,12 @@ export class KlavyeApp {
             </div>
 
             <div>
-              <h3 style="margin:0 0 0.5rem;font-size:0.8rem;color:var(--ink-secondary)">En Çok Hata Yapılan Tuşlar</h3>
+              <div class="card-head" style="margin-bottom:0.5rem">
+                <h3 style="margin:0;font-size:0.8rem;color:var(--ink-secondary)">En Çok Hata Yapılan Tuşlar</h3>
+                <button type="button" id="btn-practice-weak" class="btn btn-subtle" style="min-height:1.75rem;font-size:0.74rem;padding:0 0.6rem">
+                  Hatalı Tuşlarımla Çalış
+                </button>
+              </div>
               <div id="missed-keys-slot"></div>
             </div>
 
@@ -455,6 +488,8 @@ export class KlavyeApp {
     this.captureInput = this.root.querySelector("#typing-capture")!;
     this.resultBoxEl = this.root.querySelector("#result-banner-slot")!;
     this.fingerCueEl = this.root.querySelector("#finger-cue")!;
+    this.pacerCueEl = this.root.querySelector("#pacer-cue")!;
+    this.pacerSelectEl = this.root.querySelector("#pacer-select")!;
     this.subbarEl = this.root.querySelector("#mode-subbar")!;
     this.titleEl = this.root.querySelector("#studio-title")!;
     this.subtitleEl = this.root.querySelector("#studio-subtitle")!;
@@ -520,6 +555,22 @@ export class KlavyeApp {
     this.root.querySelector("#btn-theme-toggle")?.addEventListener("click", () => {
       this.themePreset = toggleLightDarkPreset(this.themePreset);
       applyThemePreset(this.themePreset, true);
+    });
+
+    // Pacer selector
+    this.pacerSelectEl.addEventListener("change", () => {
+      const next = this.pacerSelectEl.value as PacerMode;
+      this.updatePrefs({ pacerMode: next });
+      this.updatePacerMarker();
+      if (this.prefs.mode !== "custom") this.focusStage();
+    });
+
+    // Weak-key auto drill trigger from Missed Keys card
+    this.root.querySelector("#btn-practice-weak")?.addEventListener("click", () => {
+      this.updatePrefs({ mode: "words", wordPool: "weak-keys", wordTestKind: "count", wordCountTarget: 25 });
+      this.loadActiveExercise();
+      this.stageEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      this.focusStage();
     });
 
     // Restart & Next
@@ -604,12 +655,63 @@ export class KlavyeApp {
     this.remapToggleEl.className = `btn ${this.prefs.virtualRemap ? "btn-ink" : "btn-subtle"}`;
     this.remapToggleEl.setAttribute("aria-pressed", String(this.prefs.virtualRemap));
 
+    this.pacerSelectEl.value = this.prefs.pacerMode;
+
     this.deckTitleEl.textContent = `${layoutInfo.name} (${layoutInfo.standard})`;
     const hint = this.root.querySelector("#deck-home-hint");
     if (hint) hint.textContent = layoutInfo.homeRowHint;
   }
 
   private resolveActiveExercise(): ActiveExercise {
+    if (this.prefs.mode === "words") {
+      if (this.prefs.wordPool === "weak-keys") {
+        const count = this.prefs.wordTestKind === "time" ? 120 : this.prefs.wordCountTarget;
+        const drill = buildWeakKeyDrill(this.keyStats, this.prefs.layout, count);
+        const duration = this.prefs.wordTestKind === "time" ? this.prefs.wordDurationSec : null;
+        return {
+          subId: `weak-keys-${this.prefs.layout}`,
+          title: drill.usedFallback
+            ? "Türkçe Özel Harf Antrenmanı"
+            : `Zayıf Tuş Antrenmanı (${drill.focusLabels.join(", ")})`,
+          badge: "Hız Testi · Zayıf Tuşlar",
+          text: drill.text,
+          durationLimitSec: duration,
+          isCode: false,
+          targetInfo: drill.usedFallback
+            ? "Henüz hata kaydı yok · Ğ Ü Ş I Ö Ç odak"
+            : `Isı haritası odak tuşları: ${drill.focusLabels.join(" ")}`,
+        };
+      }
+
+      const isTimed = this.prefs.wordTestKind === "time";
+      const wordCount = isTimed
+        ? Math.max(90, Math.round((this.prefs.wordDurationSec / 60) * 190))
+        : this.prefs.wordCountTarget;
+      const poolLabel = this.prefs.wordPool === "tr-500" ? "Türkçe 500" : "Türkçe 200";
+      const modeDetail = isTimed
+        ? `${this.prefs.wordDurationSec} saniye`
+        : `${this.prefs.wordCountTarget} kelime`;
+      const extras = [
+        this.prefs.wordPunctuation ? "Noktalama" : null,
+        this.prefs.wordNumbers ? "Rakamlar" : null,
+      ].filter(Boolean);
+
+      return {
+        subId: `words-${this.prefs.wordPool}-${isTimed ? `${this.prefs.wordDurationSec}s` : `${this.prefs.wordCountTarget}w`}`,
+        title: `${poolLabel} (${modeDetail})`,
+        badge: `Hız Testi · ${poolLabel}`,
+        text: generateTurkishWordText({
+          pool: this.prefs.wordPool,
+          wordCount,
+          punctuation: this.prefs.wordPunctuation,
+          numbers: this.prefs.wordNumbers,
+        }),
+        durationLimitSec: isTimed ? this.prefs.wordDurationSec : null,
+        isCode: false,
+        targetInfo: extras.length > 0 ? extras.join(" + ") : "Rastgele tekrarsız akış",
+      };
+    }
+
     if (this.prefs.mode === "lessons") {
       const lessons = getLessonsForLayout(this.prefs.layout);
       const selected =
@@ -680,6 +782,94 @@ export class KlavyeApp {
     this.titleEl.innerHTML = `<span class="brand-light">${modeInfo.headingLight}</span><span class="brand-emphasis">${modeInfo.headingEm}</span>`;
     this.subtitleEl.textContent = modeInfo.subtitle;
     this.syncHeaderControls();
+
+    if (this.prefs.mode === "words") {
+      const pools: { id: WordPoolId; label: string }[] = [
+        { id: "tr-200", label: "Türkçe 200" },
+        { id: "tr-500", label: "Türkçe 500" },
+        { id: "weak-keys", label: "Zayıf Tuşlar" },
+      ];
+      const durations: WordDurationSec[] = [15, 30, 60];
+      const counts: WordCountTarget[] = [25, 50, 100];
+      const isWeak = this.prefs.wordPool === "weak-keys";
+
+      this.subbarEl.innerHTML = `
+        <div class="subbar-row">
+          <div class="subbar-group" role="group" aria-label="Kelime havuzu">
+            ${pools
+              .map(
+                (p) =>
+                  `<button type="button" class="btn ${this.prefs.wordPool === p.id ? "btn-ink" : "btn-subtle"}" data-word-pool="${p.id}" aria-pressed="${this.prefs.wordPool === p.id}">${p.label}</button>`
+              )
+              .join("")}
+          </div>
+
+          <div class="subbar-group" role="group" aria-label="Test türü ve süre">
+            ${durations
+              .map((sec) => {
+                const active = this.prefs.wordTestKind === "time" && this.prefs.wordDurationSec === sec;
+                return `<button type="button" class="lesson-chip" data-word-time="${sec}" aria-pressed="${active}">${sec} sn</button>`;
+              })
+              .join("")}
+            ${counts
+              .map((cnt) => {
+                const active = this.prefs.wordTestKind === "count" && this.prefs.wordCountTarget === cnt;
+                return `<button type="button" class="lesson-chip" data-word-count="${cnt}" aria-pressed="${active}">${cnt} kelime</button>`;
+              })
+              .join("")}
+          </div>
+        </div>
+
+        <div class="subbar-row">
+          <div class="subbar-group" role="group" aria-label="Ek seçenekler">
+            <button type="button" class="lesson-chip" data-word-toggle="wordPunctuation" aria-pressed="${this.prefs.wordPunctuation}" ${isWeak ? "disabled" : ""}>Noktalama</button>
+            <button type="button" class="lesson-chip" data-word-toggle="wordNumbers" aria-pressed="${this.prefs.wordNumbers}" ${isWeak ? "disabled" : ""}>Rakamlar</button>
+          </div>
+          <button type="button" class="btn btn-subtle" id="btn-shuffle-words">Yeni Karışım (Tab + Enter)</button>
+        </div>
+      `;
+
+      this.subbarEl.querySelectorAll<HTMLButtonElement>("[data-word-pool]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.updatePrefs({ wordPool: btn.dataset.wordPool as WordPoolId });
+          this.loadActiveExercise();
+          this.focusStage();
+        });
+      });
+      this.subbarEl.querySelectorAll<HTMLButtonElement>("[data-word-time]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.updatePrefs({
+            wordTestKind: "time" as WordTestKind,
+            wordDurationSec: Number(btn.dataset.wordTime) as WordDurationSec,
+          });
+          this.loadActiveExercise();
+          this.focusStage();
+        });
+      });
+      this.subbarEl.querySelectorAll<HTMLButtonElement>("[data-word-count]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.updatePrefs({
+            wordTestKind: "count" as WordTestKind,
+            wordCountTarget: Number(btn.dataset.wordCount) as WordCountTarget,
+          });
+          this.loadActiveExercise();
+          this.focusStage();
+        });
+      });
+      this.subbarEl.querySelectorAll<HTMLButtonElement>("[data-word-toggle]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.wordToggle as "wordPunctuation" | "wordNumbers";
+          this.updatePrefs({ [key]: !this.prefs[key] });
+          this.loadActiveExercise();
+          this.focusStage();
+        });
+      });
+      this.subbarEl.querySelector("#btn-shuffle-words")?.addEventListener("click", () => {
+        this.loadActiveExercise();
+        this.focusStage();
+      });
+      return;
+    }
 
     if (this.prefs.mode === "lessons") {
       const lessons = getLessonsForLayout(this.prefs.layout);
@@ -839,6 +1029,7 @@ export class KlavyeApp {
 
   private loadActiveExercise(): void {
     this.stopTimer();
+    this.pacerCharIdx = null;
     this.exercise = this.resolveActiveExercise();
     this.engine = new TypingEngine(
       this.exercise.text,
@@ -856,6 +1047,7 @@ export class KlavyeApp {
       this.exercise.durationLimitSec !== null ? "Kalan Süre" : "Geçen Süre";
 
     this.updateTelemetryDisplay();
+    this.updatePacerMarker();
     this.updateNextKeyCue();
     this.keyboardView.updateHeatmap(this.keyStats, this.engine.keyErrors);
   }
@@ -866,6 +1058,11 @@ export class KlavyeApp {
   }
 
   private goToNextExercise(): void {
+    if (this.prefs.mode === "words") {
+      this.loadActiveExercise();
+      return;
+    }
+
     if (this.prefs.mode === "lessons") {
       const lessons = getLessonsForLayout(this.prefs.layout);
       const idx = lessons.findIndex((l) => l.id === this.exercise.subId);
@@ -973,22 +1170,39 @@ export class KlavyeApp {
       return;
     }
 
-    if (e.key === "Tab" && this.exercise.isCode) {
-      if (this.engine.currentChar === " ") {
-        e.preventDefault();
-        // Advance up to 4 consecutive indentation spaces in one Tab press (Python/JS/SQL)
-        let steps = 0;
-        while (steps < 4 && this.engine.currentChar === " ") {
-          this.processChar(" ", "Tab");
-          steps += 1;
+    if (e.key === "Tab") {
+      if (this.exercise.isCode) {
+        if (this.engine.currentChar === " ") {
+          e.preventDefault();
+          // Advance up to 4 consecutive indentation spaces in one Tab press (Python/JS/SQL)
+          let steps = 0;
+          while (steps < 4 && this.engine.currentChar === " ") {
+            this.processChar(" ", "Tab");
+            steps += 1;
+          }
+        } else if (activeEl === this.captureInput || activeEl === this.stageEl) {
+          e.preventDefault();
+          this.lastTabPressedAt = performance.now();
         }
-      } else if (activeEl === this.captureInput || activeEl === this.stageEl) {
-        e.preventDefault();
+        return;
       }
-      return;
+
+      if (activeEl === this.captureInput || activeEl === this.stageEl) {
+        // Monkeytype-style Tab + Enter quick refresh without moving hands
+        e.preventDefault();
+        this.lastTabPressedAt = performance.now();
+        return;
+      }
     }
 
     if (e.key === "Enter") {
+      if (performance.now() - this.lastTabPressedAt < 1500) {
+        e.preventDefault();
+        this.lastTabPressedAt = 0;
+        this.goToNextExercise();
+        this.focusStage();
+        return;
+      }
       if (this.engine.currentChar === "\n") {
         e.preventDefault();
         this.processChar("\n", "Enter");
@@ -1132,11 +1346,59 @@ export class KlavyeApp {
     this.progressFillEl.style.width = `${m.progressPercent}%`;
   }
 
+  private getActivePacerWpm(): number {
+    switch (this.prefs.pacerMode) {
+      case "pb": {
+        const best = getBestWpmForLayout(this.sessions, this.prefs.layout);
+        return best > 0 ? best : 45;
+      }
+      case "zabit":
+        return 35;
+      case "60":
+        return 60;
+      case "85":
+        return 85;
+      default:
+        return 0;
+    }
+  }
+
+  private updatePacerMarker(): void {
+    const pacerWpm = this.getActivePacerWpm();
+    if (this.pacerCharIdx !== null) {
+      this.charSpans[this.pacerCharIdx]?.classList.remove("ch-pacer");
+      this.pacerCharIdx = null;
+    }
+
+    if (pacerWpm <= 0) {
+      this.pacerCueEl.hidden = true;
+      return;
+    }
+
+    this.pacerCueEl.hidden = false;
+    const m = this.engine.getMetrics();
+    if (!this.engine.isStarted) {
+      this.pacerCueEl.textContent = `Tempo: ${pacerWpm} WPM`;
+      return;
+    }
+
+    const idx = getPacerCharIndex(pacerWpm, m.elapsedSec, this.charSpans.length);
+    this.charSpans[idx]?.classList.add("ch-pacer");
+    this.pacerCharIdx = idx;
+
+    const deltaWpm = m.wpm - pacerWpm;
+    const deltaLabel =
+      deltaWpm >= 0 ? `+${deltaWpm} önde` : `${deltaWpm} geride`;
+    this.pacerCueEl.textContent = `Tempo ${pacerWpm} WPM (${deltaLabel})`;
+  }
+
   private startTimer(): void {
     this.stopTimer();
     this.tickTimerId = window.setInterval(() => {
+      this.engine.sampleTimeline();
       const m = this.engine.getMetrics();
       this.updateTelemetryDisplay();
+      this.updatePacerMarker();
       if (
         this.exercise.durationLimitSec !== null &&
         m.elapsedSec >= this.exercise.durationLimitSec
@@ -1185,6 +1447,7 @@ export class KlavyeApp {
       correctChars: m.correctChars,
       totalChars: m.totalTyped,
       correctWords: m.correctWords,
+      consistency: m.consistency,
       examPassed,
       keyErrors: { ...this.engine.keyErrors },
     };
@@ -1221,6 +1484,9 @@ export class KlavyeApp {
           ? `<span class="badge-pass">Baraj Geçildi (${record.correctWords}/${requiredWords} net kelime)</span>`
           : `<span class="badge-fail">Baraj Altı (${record.correctWords}/${requiredWords} net kelime)</span>`;
 
+    const timelineSvg = buildSessionTimelineSvg(this.engine.timeline);
+    const consistencyVal = record.consistency ?? 100;
+
     this.resultBoxEl.hidden = false;
     this.resultBoxEl.innerHTML = `
       <div class="result-banner" role="region" aria-label="Oturum sonucu">
@@ -1232,8 +1498,10 @@ export class KlavyeApp {
           <div class="result-stat"><strong class="tabular-nums">${record.wpm}</strong><span>Net WPM (Brüt ${record.rawWpm})</span></div>
           <div class="result-stat"><strong class="tabular-nums">${record.cpm}</strong><span>CPM (karakter/dk)</span></div>
           <div class="result-stat"><strong class="tabular-nums">%${record.accuracy}</strong><span>Doğruluk (${record.errors} hata)</span></div>
+          <div class="result-stat"><strong class="tabular-nums">%${consistencyVal}</strong><span>Tutarlılık</span></div>
           <div class="result-stat"><strong class="tabular-nums">${record.correctWords}</strong><span>Doğru kelime (${record.elapsedSec} sn)</span></div>
         </div>
+        ${timelineSvg}
         <div class="subbar-group">
           <button type="button" class="btn btn-subtle" data-result-retry>Aynı Metni Tekrarla</button>
           <button type="button" class="btn btn-ink" data-result-next>Sonraki Çalışmaya Geç</button>

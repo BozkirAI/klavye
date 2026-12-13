@@ -1,6 +1,23 @@
 export type LayoutId = "tr-f" | "tr-q";
 
-export type StudyMode = "lessons" | "zabit" | "code" | "custom";
+export type StudyMode = "words" | "lessons" | "zabit" | "code" | "custom";
+
+export type WordPoolId = "tr-200" | "tr-500" | "weak-keys";
+
+export type WordTestKind = "time" | "count";
+
+export type WordDurationSec = 15 | 30 | 60;
+
+export type WordCountTarget = 25 | 50 | 100;
+
+export type PacerMode = "off" | "pb" | "zabit" | "60" | "85";
+
+export interface TimelineSample {
+  sec: number;
+  wpm: number;
+  rawWpm: number;
+  errors: number;
+}
 
 export type CodeLanguage = "python" | "javascript" | "sql";
 
@@ -120,6 +137,7 @@ export interface SessionRecord {
   correctChars: number;
   totalChars: number;
   correctWords: number;
+  consistency?: number;
   examPassed?: boolean;
   keyErrors: Record<string, number>;
 }
@@ -137,6 +155,13 @@ export interface KeyErrorStat {
 export interface UserPrefs {
   layout: LayoutId;
   mode: StudyMode;
+  wordPool: WordPoolId;
+  wordTestKind: WordTestKind;
+  wordDurationSec: WordDurationSec;
+  wordCountTarget: WordCountTarget;
+  wordPunctuation: boolean;
+  wordNumbers: boolean;
+  pacerMode: PacerMode;
   lessonIdByLayout: Record<LayoutId, string>;
   examDurationSec: ExamDurationSec;
   examTextId: string;

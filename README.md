@@ -32,10 +32,13 @@ BozkırEdu Klavye, BozkırEdu ekosistemi (`bozkiredu.org` / `mtal.bozkiredu.org`
 
 ## Özellikler
 
+- **Türkçe yaygın 200 ve 500 kelime hız testi:** `15 / 30 / 60 sn` süreli veya `25 / 50 / 100 kelime` adet bazlı serbest hız ölçümü, isteğe bağlı noktalama ve rakam ekleme, elleri klavyeden kaldırmadan `Tab + Enter` ile anında yeni karışım.
+- **Zayıf tuş antrenmanı:** IndexedDB üzerindeki hata ısı haritasından en çok şaşırılan tuşları okuyup o harfleri içeren gerçek Türkçe kelimelerle otomatik alıştırma üretme.
+- **Tempo imleci ve saniye bazlı sonuç grafiği:** Kendi rekorun, Zabıt Kâtipliği baraj hızı (`35 WPM`), `60 WPM` veya `85 WPM` temposunda ilerleyen hayalet imleç; oturum sonunda tutarlılık yüzdesi ve saf SVG saniye bazlı hız/hata akış grafiği.
 - **Gerçek Türkçe F (TS 2117) ve Q ekran klavyesi:** Saf SVG ile çizilen canlı klavye haritası, 8 parmak renk bölgesi, temel sıra çıkıntıları (F düzende `A`/`K`, Q düzende `F`/`J`), sıradaki tuş ve Shift vurgusu, isteğe bağlı Sanal F/Q tuş eşleme ve sayı rozetli tuş hata ısı haritası.
 - **Kademeli on parmak dersleri:** Hem F hem Q düzeni için ayrı hazırlanmış temel sıra, üst ve alt sıra, büyük harf, noktalama ve rakam dersleri.
 - **Zabıt Kâtipliği sınav modu:** 1 dakikalık (60 sn) veya 3 dakikalık (180 sn) süreli resmî metin provası ve Adalet Bakanlığı 90 net kelime baraj kontrolü.
-- **Kod yazma hızı modu:** Python, JavaScript ve SQL dillerinde gerçek kod bloklarıyla sembol, operatör ve girinti alıştırmaları.
+- **Kod yazma hızı modu:** Python, JavaScript ve SQL dillerinde gerçek kod bloklarıyla sembol, `AltGr` operatörleri ve `Tab` girinti alıştırmaları.
 - **Özel metin modu:** Ders notunu, dilekçe taslağını veya kendi kod parçanı yapıştırarak doğrudan çalışma imkânı.
 - **Canlı ölçüm ve hafif Web Audio sesi:** Anlık WPM, CPM, doğruluk yüzdesi, hata sayacı ve harici ses dosyası kullanmadan Web Audio API ile üretilen üç farklı tuş sesi profili (`Mekanik`, `Yumuşak`, `Daktilo`).
 - **Günlük gelişim grafiği ve tek dosya yedekleme:** Saf SVG günlük WPM/doğruluk grafiği, en çok hata yapılan tuşlar listesi ve tüm kayıtları tek `.json` dosyasıyla dışa/içe aktarma.

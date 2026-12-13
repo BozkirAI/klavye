@@ -167,23 +167,38 @@ async function runVerificationAndRecord() {
       }
     };
 
-    // Frame 1: Initial F-klavye studio (light mode)
+    // Frame 1: Initial Hız Testi (Türkçe 200, TR-F, light mode)
     await snap(5);
 
-    // 2. Verify F vs Q SVG keyboard layout keys
+    // 2. Verify F vs Q SVG keyboard layout keys & Hız Testi (Türkçe 200 + Tempo İmleci + Tab+Enter)
     const fHomeA = await page.locator('.kb-key[data-key-id="KeyF"] .kb-key-main').textContent();
     if (fHomeA !== "A") throw new Error(`TR-F KeyF beklenen A, gelen: ${fHomeA}`);
 
-    // Type live in On Parmak F-klavye (first 24 chars with 2 intentional errors for heatmap!)
-    await page.click("#typing-stage");
-    const lessonText = await page.locator("#typing-text").textContent();
-    const snippetToType = (lessonText || "ak al el il ul am em").slice(0, 26);
+    // Enable Pacer (60 WPM) and switch to Türkçe 500 + Noktalama + 25 kelime, then test Tab+Enter shuffle
+    await page.selectOption("#pacer-select", "60");
+    await page.click('[data-word-pool="tr-500"]');
+    await page.click('[data-word-count="25"]');
+    await page.click('[data-word-toggle="wordPunctuation"]');
+    await page.waitForTimeout(120);
+    const beforeShuffle = await page.locator("#typing-text").textContent();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(120);
+    const afterShuffle = await page.locator("#typing-text").textContent();
+    if (!afterShuffle || afterShuffle === beforeShuffle) {
+      throw new Error("Tab + Enter yeni kelime karışımı üretmedi.");
+    }
 
+    // Type live in Hız Testi with 2 intentional errors for heatmap + live pacer caret
+    const snippetToType = afterShuffle.slice(0, 26);
     for (let i = 0; i < snippetToType.length; i += 1) {
       const ch = i === 6 || i === 15 ? "z" : snippetToType[i];
-      await page.keyboard.type(ch, { delay: 15 });
-      if (i % 4 === 0) await snap(2);
+      await page.keyboard.type(ch, { delay: 18 });
+      if (i % 5 === 0) await snap(2);
     }
+
+    const pacerVisible = await page.locator("#pacer-cue").isVisible();
+    if (!pacerVisible) throw new Error("Tempo imleci göstergesi görünmedi.");
 
     // Verify metrics updated
     const errVal = Number(await page.locator("#metric-err").textContent());
@@ -193,6 +208,11 @@ async function runVerificationAndRecord() {
     await page.click("#btn-toggle-heatmap");
     await page.waitForTimeout(150);
     await snap(5);
+
+    // 2b. Switch to On Parmak lessons and verify
+    await page.click('.mode-tab[data-mode="lessons"]');
+    await page.waitForTimeout(120);
+    await snap(3);
 
     // 3. Switch to TR-Q layout and verify KeyF becomes F
     await page.click('.layout-opt[data-layout="tr-q"]');
@@ -270,11 +290,13 @@ async function runVerificationAndRecord() {
     await page.click("#typing-stage");
     for (let i = 0; i < custom1.length; i += 1) {
       const ch = i === 10 ? "x" : custom1[i];
-      await page.keyboard.type(ch, { delay: 22 });
+      await page.keyboard.type(ch, { delay: 95 });
       if (i % 7 === 0) await snap(2);
     }
     await page.waitForSelector(".result-banner", { state: "visible" });
-    await snap(4);
+    const sessionSvgCount = await page.locator(".session-chart-box svg.chart-svg").count();
+    if (sessionSvgCount !== 1) throw new Error("Oturum sonu saniye bazlı SVG grafiği çizilmedi.");
+    await snap(5);
 
     // Second session faster & cleaner so trend line climbs nicely
     await page.click("[data-result-retry]");
@@ -286,7 +308,7 @@ async function runVerificationAndRecord() {
     await page.waitForSelector(".result-banner", { state: "visible" });
     await snap(4);
 
-    // Scroll to Daily Progress SVG Chart & History in dark mode
+    // Scroll to Daily Progress SVG Chart & History in dark mode, and test Weak-Key auto drill button
     await page.locator(".analytics-grid").scrollIntoViewIfNeeded();
     await page.waitForTimeout(200);
     const chartCount = await page.locator("#daily-chart-slot svg.chart-svg").count();
@@ -294,6 +316,14 @@ async function runVerificationAndRecord() {
     const missedCount = await page.locator("#missed-keys-slot .missed-item").count();
     if (missedCount < 1) throw new Error("En çok hata yapılan tuşlar listesi oluşmadı.");
     await snap(6);
+
+    await page.click("#btn-practice-weak");
+    await page.waitForTimeout(150);
+    const weakMeta = await page.locator("#exercise-meta").textContent();
+    if (!weakMeta || !weakMeta.includes("Zayıf Tuş")) {
+      throw new Error(`Zayıf tuş antrenmanı açılmadı: ${weakMeta}`);
+    }
+    await snap(3);
 
     // 8. Verify Settings modal (10 themes + backup) & Web Audio toggle
     await page.evaluate(() => window.scrollTo(0, 0));

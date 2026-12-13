@@ -53,7 +53,14 @@ export function getDefaultPrefs(): UserPrefs {
   const firstQ = LESSONS.find((l) => l.layout === "tr-q")?.id ?? "q-01-temel";
   return {
     layout: "tr-f",
-    mode: "lessons",
+    mode: "words",
+    wordPool: "tr-200",
+    wordTestKind: "time",
+    wordDurationSec: 30,
+    wordCountTarget: 50,
+    wordPunctuation: false,
+    wordNumbers: false,
+    pacerMode: "off",
     lessonIdByLayout: {
       "tr-f": firstF,
       "tr-q": firstQ,
@@ -85,12 +92,35 @@ export function loadPrefs(): UserPrefs {
       ...parsed,
       layout: parsed.layout === "tr-q" ? "tr-q" : "tr-f",
       mode:
+        parsed.mode === "words" ||
         parsed.mode === "lessons" ||
         parsed.mode === "zabit" ||
         parsed.mode === "code" ||
         parsed.mode === "custom"
           ? parsed.mode
-          : "lessons",
+          : "words",
+      wordPool:
+        parsed.wordPool === "tr-500" || parsed.wordPool === "weak-keys"
+          ? parsed.wordPool
+          : "tr-200",
+      wordTestKind: parsed.wordTestKind === "count" ? "count" : "time",
+      wordDurationSec:
+        parsed.wordDurationSec === 15 || parsed.wordDurationSec === 60
+          ? parsed.wordDurationSec
+          : 30,
+      wordCountTarget:
+        parsed.wordCountTarget === 25 || parsed.wordCountTarget === 100
+          ? parsed.wordCountTarget
+          : 50,
+      wordPunctuation: Boolean(parsed.wordPunctuation),
+      wordNumbers: Boolean(parsed.wordNumbers),
+      pacerMode:
+        parsed.pacerMode === "pb" ||
+        parsed.pacerMode === "zabit" ||
+        parsed.pacerMode === "60" ||
+        parsed.pacerMode === "85"
+          ? parsed.pacerMode
+          : "off",
       examDurationSec: parsed.examDurationSec === 60 ? 60 : 180,
       codeLanguage:
         parsed.codeLanguage === "javascript" || parsed.codeLanguage === "sql"
@@ -392,12 +422,35 @@ export function validateBackupPayload(raw: unknown): BackupPayload {
     ...rawPrefs,
     layout: rawPrefs.layout === "tr-q" ? "tr-q" : "tr-f",
     mode:
+      rawPrefs.mode === "words" ||
       rawPrefs.mode === "lessons" ||
       rawPrefs.mode === "zabit" ||
       rawPrefs.mode === "code" ||
       rawPrefs.mode === "custom"
         ? rawPrefs.mode
-        : "lessons",
+        : "words",
+    wordPool:
+      rawPrefs.wordPool === "tr-500" || rawPrefs.wordPool === "weak-keys"
+        ? rawPrefs.wordPool
+        : "tr-200",
+    wordTestKind: rawPrefs.wordTestKind === "count" ? "count" : "time",
+    wordDurationSec:
+      rawPrefs.wordDurationSec === 15 || rawPrefs.wordDurationSec === 60
+        ? rawPrefs.wordDurationSec
+        : 30,
+    wordCountTarget:
+      rawPrefs.wordCountTarget === 25 || rawPrefs.wordCountTarget === 100
+        ? rawPrefs.wordCountTarget
+        : 50,
+    wordPunctuation: Boolean(rawPrefs.wordPunctuation),
+    wordNumbers: Boolean(rawPrefs.wordNumbers),
+    pacerMode:
+      rawPrefs.pacerMode === "pb" ||
+      rawPrefs.pacerMode === "zabit" ||
+      rawPrefs.pacerMode === "60" ||
+      rawPrefs.pacerMode === "85"
+        ? rawPrefs.pacerMode
+        : "off",
     examDurationSec: rawPrefs.examDurationSec === 60 ? 60 : 180,
     lessonIdByLayout: {
       ...defaults.lessonIdByLayout,
@@ -513,6 +566,19 @@ export function aggregateDailyProgress(
       avgAccuracy: Math.round(agg.accSum / agg.count),
       sessions: agg.count,
     }));
+}
+
+export function getBestWpmForLayout(
+  sessions: SessionRecord[],
+  layout: LayoutId
+): number {
+  let best = 0;
+  for (const s of sessions) {
+    if (s.layout === layout && s.wpm > best) {
+      best = s.wpm;
+    }
+  }
+  return best;
 }
 
 export function getTopMissedKeys(

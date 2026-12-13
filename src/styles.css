@@ -967,6 +967,68 @@ body {
   pointer-events: none;
 }
 
+.ch-pacer {
+  outline: 1.5px dashed var(--ok-ink);
+  outline-offset: -1px;
+  background-color: var(--ok-bg);
+}
+
+.ch-current.ch-pacer {
+  outline: 1.5px dashed var(--ok-ink);
+  outline-offset: -1px;
+  background-color: var(--inv-bg);
+}
+
+.pacer-select {
+  min-height: 2rem;
+  padding: 0 0.55rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--surface-subtle);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pacer-select:hover {
+  border-color: var(--border-strong);
+}
+
+.session-chart-box {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--surface-page);
+}
+
+.session-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.chart-raw-line {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.35;
+  stroke-dasharray: 3 3;
+  opacity: 0.65;
+}
+
+.chart-err-dot {
+  fill: var(--err-border);
+  stroke: var(--surface-page);
+  stroke-width: 1.5;
+}
+
 .hidden-capture {
   position: absolute;
   opacity: 0;
@@ -1039,7 +1101,7 @@ body {
 
 @media (min-width: 640px) {
   .result-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
